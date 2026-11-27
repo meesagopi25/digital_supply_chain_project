@@ -1,0 +1,49 @@
+# ---- Databricks ----
+.databricks/
+.bundle/
+*.dbc
+# local CLI config / tokens must never be committed
+.databrickscfg
+databricks.local.yml
+
+# ---- Secrets ----
+.env
+.env.*
+*.pem
+*.key
+kaggle.json
+secrets/
+
+# ---- Data (datasets live in Unity Catalog volumes, not git) ----
+*.csv
+*.parquet
+*.json.gz
+*.zip
+!data/reference/*.csv
+data/raw/
+data/landing/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# ---- IDE / OS ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

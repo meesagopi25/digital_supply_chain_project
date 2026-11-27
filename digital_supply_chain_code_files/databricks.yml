@@ -1,0 +1,39 @@
+# Databricks Asset Bundle - Digital Supply Chain Lakehouse
+# Docs: https://docs.databricks.com/dev-tools/bundles/
+#
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run      dsc_setup_job -t dev
+#
+# Authentication comes from your Databricks CLI profile / env vars (DATABRICKS_HOST,
+# DATABRICKS_TOKEN). Never commit hosts with tokens or any secret to this file.
+bundle:
+  name: digital_supply_chain
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for this environment (use "workspace" if you cannot create catalogs)
+    default: dsc_dev
+  telemetry_continuous:
+    description: Run the telemetry pipeline continuously (true only during live demos - burns Free Edition quota)
+    default: false
+
+targets:
+  dev:
+    mode: development          # prefixes resources with [dev <user>], pauses schedules
+    default: true
+    # workspace:
+    #   host: https://<your-free-edition-workspace>.cloud.databricks.com
+    variables:
+      catalog: dsc_dev
+
+  prod:
+    mode: production
+    # workspace:
+    #   host: https://<your-workspace>.cloud.databricks.com
+    #   root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: dsc_prod

@@ -1,0 +1,40 @@
+# Lakeflow Declarative Pipelines (Delta Live Tables) - serverless (required on Free Edition)
+resources:
+  pipelines:
+
+    dsc_supply_chain_pipeline:
+      name: dsc_supply_chain_pipeline
+      catalog: ${var.catalog}
+      schema: bronze                 # default schema; tables are published fully-qualified to bronze/silver/gold
+      serverless: true
+      channel: CURRENT
+      continuous: false              # triggered by dsc_daily_elt_job
+      photon: true
+      libraries:
+        - file:
+            path: ../src/pipelines/supply_chain/bronze.py
+        - file:
+            path: ../src/pipelines/supply_chain/silver.py
+        - file:
+            path: ../src/pipelines/supply_chain/gold.py
+      configuration:
+        dsc.catalog: ${var.catalog}
+        dsc.src_path: ${workspace.file_path}/src
+        dsc.max_files_per_trigger: "50"
+
+    dsc_telemetry_pipeline:
+      name: dsc_telemetry_pipeline
+      catalog: ${var.catalog}
+      schema: bronze
+      serverless: true
+      channel: CURRENT
+      continuous: ${var.telemetry_continuous}
+      photon: true
+      libraries:
+        - file:
+            path: ../src/pipelines/telemetry/telemetry_pipeline.py
+      configuration:
+        dsc.catalog: ${var.catalog}
+        dsc.src_path: ${workspace.file_path}/src
+        dsc.telemetry_watermark: "10 minutes"
+        dsc.status_lookback_minutes: "30"

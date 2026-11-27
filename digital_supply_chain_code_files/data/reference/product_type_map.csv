@@ -1,0 +1,4 @@
+source_product_type,product_line,description
+haircare,laptops,"Kaggle 'Supply Chain Analysis' product type re-labelled as laptop components for the POC"
+skincare,desktops,"Kaggle 'Supply Chain Analysis' product type re-labelled as desktop components for the POC"
+cosmetics,servers,"Kaggle 'Supply Chain Analysis' product type re-labelled as server components for the POC"

@@ -1,0 +1,63 @@
+flowchart LR
+  subgraph SRC["Sources (simulated on-prem / partner systems)"]
+    direction TB
+    ERP["Legacy ERP<br/>orders, products<br/><i>DataCo (Kaggle)</i>"]
+    CRM["Legacy CRM<br/>customer CDC<br/><i>DataCo (Kaggle)</i>"]
+    TPL["3PL / Global logistics<br/>shipments<br/><i>DataCo (Kaggle)</i>"]
+    VMI["Supplier VMI portal<br/>inventory + pricing<br/><i>Supply Chain Analysis (Kaggle)</i>"]
+    MFG["Manufacturing cells<br/>IoT telemetry<br/><i>Azure PdM (Kaggle)</i>"]
+  end
+
+  subgraph ING["Ingestion"]
+    direction TB
+    SIM["Legacy extract simulator<br/>monthly batches + watermark"]
+    REPLAY["Telemetry replay simulator<br/>JSON device events, timestamped now"]
+    LZ[("UC Volume<br/>raw.landing")]
+  end
+
+  subgraph LAKE["Databricks Lakehouse on Unity Catalog (serverless)"]
+    direction LR
+    subgraph P1["Lakeflow pipeline: dsc_supply_chain_pipeline (triggered)"]
+      direction LR
+      B1["BRONZE<br/>Auto Loader, all strings<br/>_rescued_data, lineage"]
+      S1["SILVER<br/>expectations + quarantine<br/>AUTO CDC SCD1 / SCD2"]
+      G1["GOLD<br/>fact_order_fulfillment<br/>daily_fulfillment_kpis<br/>vmi_inventory_health, dims"]
+      B1 --> S1 --> G1
+    end
+    subgraph P2["Lakeflow pipeline: dsc_telemetry_pipeline (streaming)"]
+      direction LR
+      B2["BRONZE<br/>mfg_telemetry_raw"]
+      S2["SILVER<br/>dedupe with watermark<br/>enrich + classify delay"]
+      G2["GOLD<br/>cell_delay_alerts<br/>cell_health_5min<br/>cell_status_current"]
+      B2 --> S2 --> G2
+    end
+    SEC["security schema<br/>row filter + column masks<br/>user_entitlements"]
+    SP["gold.supplier_pricing_secure"]
+    HC["Health Check views<br/>vw_supply_chain_health_check<br/>vw_cell_delay_demand_impact"]
+  end
+
+  subgraph CONS["Consumers"]
+    direction TB
+    DASH["AI/BI dashboard<br/>Supply Chain Health Check"]
+    PLAN["Demand planning team"]
+    PROC["Procurement officers"]
+    SQLW["Analysts on SQL warehouse"]
+  end
+
+  ERP & CRM & TPL & VMI --> SIM --> LZ
+  MFG --> REPLAY --> LZ
+  LZ --> B1
+  LZ --> B2
+  S1 -- "pricing (restricted)" --> SP
+  SEC -. "enforces" .-> SP
+  G1 --> HC
+  G2 --> HC
+  HC --> DASH
+  G2 --> PLAN
+  HC --> PLAN
+  SP --> PROC
+  G1 --> SQLW
+
+  JOBS["Lakeflow Jobs + Asset Bundle<br/>setup, daily ELT, telemetry, benchmark"]
+  GH["GitHub repo + Actions CI<br/>pytest, bundle validate/deploy"]
+  GH --> JOBS -. "orchestrates" .-> LAKE

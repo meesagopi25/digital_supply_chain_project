@@ -1,0 +1,7 @@
+# Local development / CI only - Databricks serverless already provides these
+pyspark==4.0.1
+pandas>=2.0
+numpy>=1.26
+pyarrow>=14
+pytest>=8
+ruff>=0.6

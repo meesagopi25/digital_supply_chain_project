@@ -1,0 +1,11 @@
+cell_id,cell_name,plant_id,plant_region,product_line,target_cycle_time_sec,shift_capacity_units
+CELL-01,Laptop Final Assembly A,PLANT-AMER-01,AMER,laptops,60,480
+CELL-02,Laptop Final Assembly B,PLANT-AMER-01,AMER,laptops,60,480
+CELL-03,Laptop Burn-in Test,PLANT-AMER-01,AMER,laptops,75,384
+CELL-04,Laptop Pack-out,PLANT-AMER-01,AMER,laptops,45,640
+CELL-05,Desktop Assembly,PLANT-AMER-01,AMER,desktops,90,320
+CELL-06,Desktop Imaging,PLANT-APJ-01,APJ,desktops,80,360
+CELL-07,Desktop Pack-out,PLANT-APJ-01,APJ,desktops,50,576
+CELL-08,Server Rack Integration,PLANT-APJ-01,APJ,servers,180,160
+CELL-09,Server Burn-in Test,PLANT-APJ-01,APJ,servers,240,120
+CELL-10,Server Pack-out,PLANT-APJ-01,APJ,servers,120,240

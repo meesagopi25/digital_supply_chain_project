@@ -1,0 +1,131 @@
+# Lakeflow Jobs - serverless notebook / pipeline tasks (no cluster definitions needed on Free Edition)
+resources:
+  jobs:
+
+    # ------------------------------------------------------------------ one-time setup
+    dsc_setup_job:
+      name: dsc_setup_job
+      description: Creates catalog objects, seeds reference data and applies Unity Catalog security.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: setup_catalog
+          notebook_task:
+            notebook_path: ../src/notebooks/00_setup/01_setup_catalog.py
+        - task_key: seed_reference_data
+          depends_on: [{task_key: setup_catalog}]
+          notebook_task:
+            notebook_path: ../src/notebooks/00_setup/02_seed_reference_data.py
+        - task_key: security_objects
+          depends_on: [{task_key: seed_reference_data}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/00_run_sql_files.py
+            base_parameters:
+              sql_folder: security
+              files: 01_entitlements.sql,02_security_functions.sql,03_secure_tables.sql
+              continue_on_error: "false"
+        - task_key: security_grants
+          depends_on: [{task_key: security_objects}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/00_run_sql_files.py
+            base_parameters:
+              sql_folder: security
+              files: 04_grants.sql
+              continue_on_error: "true"   # groups may not exist on Free Edition
+
+    # ------------------------------------------------------------------ daily batch ELT
+    dsc_daily_elt_job:
+      name: dsc_daily_elt_job
+      description: Legacy extract -> Bronze/Silver/Gold pipelines -> secure publish -> health-check views -> DQ.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: UTC
+        pause_status: PAUSED          # un-pause only if your Free Edition quota allows
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: extract_legacy_sources
+          notebook_task:
+            notebook_path: ../src/notebooks/01_ingestion/02_legacy_extract_simulator.py
+            base_parameters:
+              months_per_run: "3"
+              bad_record_pct: "0.2"
+        - task_key: supply_chain_pipeline
+          depends_on: [{task_key: extract_legacy_sources}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.dsc_supply_chain_pipeline.id}
+            full_refresh: false
+        - task_key: telemetry_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.dsc_telemetry_pipeline.id}
+            full_refresh: false
+        - task_key: publish_secure_pricing
+          depends_on: [{task_key: supply_chain_pipeline}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/01_publish_secure_pricing.py
+        - task_key: health_check_views
+          depends_on: [{task_key: supply_chain_pipeline}, {task_key: telemetry_pipeline}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/00_run_sql_files.py
+            base_parameters:
+              sql_folder: health_check
+              files: 01_vw_supply_chain_health_check.sql,02_vw_cell_delay_demand_impact.sql
+        - task_key: dynamic_view
+          depends_on: [{task_key: supply_chain_pipeline}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/00_run_sql_files.py
+            base_parameters:
+              sql_folder: security
+              files: 05_dynamic_view_alternative.sql
+        - task_key: data_quality_report
+          depends_on: [{task_key: supply_chain_pipeline}, {task_key: telemetry_pipeline}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/02_data_quality_report.py
+        - task_key: table_maintenance
+          depends_on: [{task_key: publish_secure_pricing}, {task_key: data_quality_report}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_operations/03_table_maintenance.py
+
+    # ------------------------------------------------------------------ near-real-time telemetry
+    dsc_telemetry_stream_job:
+      name: dsc_telemetry_stream_job
+      description: Replays manufacturing-cell telemetry and refreshes the streaming pipeline.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      schedule:
+        quartz_cron_expression: "0 0/15 * * * ?"   # every 15 min when un-paused
+        timezone_id: UTC
+        pause_status: PAUSED
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: replay_telemetry
+          notebook_task:
+            notebook_path: ../src/notebooks/02_streaming/01_telemetry_replay_simulator.py
+            base_parameters:
+              num_batches: "3"
+              hours_per_batch: "6"
+              sleep_seconds: "10"
+              inject_delay_pct: "5"
+        - task_key: telemetry_pipeline
+          depends_on: [{task_key: replay_telemetry}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.dsc_telemetry_pipeline.id}
+            full_refresh: false
+
+    # ------------------------------------------------------------------ SQL tuning benchmark
+    dsc_sql_tuning_benchmark_job:
+      name: dsc_sql_tuning_benchmark_job
+      description: Baseline vs liquid-clustered Health Check query benchmark.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: benchmark
+          notebook_task:
+            notebook_path: ../src/notebooks/04_analytics/01_sql_tuning_benchmark.py
+            base_parameters:
+              scale_factor: "10"
